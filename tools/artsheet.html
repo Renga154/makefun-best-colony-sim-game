@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Saltmarrow art sheet</title>
+<style>html, body { margin: 0; background: #22343b; } canvas { display: block; }</style>
+</head>
+<body>
+<canvas id="sheet" width="1280" height="720"></canvas>
+<script type="module">
+import { drawBuilding, drawResourceIcon, drawCategoryIcon } from '../game/src/render/buildingArt.js';
+import { BUILDINGS, RESOURCES, CATEGORIES } from '../game/src/data/buildings.js';
+import { PALETTE } from '../game/src/config.js';
+
+const ctx = document.getElementById('sheet').getContext('2d');
+const T = Number(new URLSearchParams(location.search).get('t') || 1.3);
+ctx.fillStyle = PALETTE.panel;
+ctx.fillRect(0, 0, 1280, 720);
+
+function ground(def, x, y, w, h, night) {
+  if (def.place === 'flat') ctx.fillStyle = PALETTE.flat;
+  else if (def.place === 'edge') ctx.fillStyle = PALETTE.sand;
+  else if (def.place === 'bog') ctx.fillStyle = PALETTE.bog;
+  else if (def.place === 'rock') ctx.fillStyle = PALETTE.rock;
+  else ctx.fillStyle = PALETTE.grass;
+  ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+  if (def.place === 'edge') { ctx.fillStyle = PALETTE.flat; ctx.fillRect(x - 4, y + h - 2, w + 8, 6); }
+  if (night) { ctx.fillStyle = 'rgba(16,26,52,0.55)'; ctx.fillRect(x - 4, y - 4, w + 8, h + 8); }
+}
+
+function label(text, x, y) {
+  ctx.fillStyle = PALETTE.textDim;
+  ctx.font = '9px sans-serif';
+  ctx.fillText(text, x - 3, y);
+}
+
+let cx = 10, cy = 14, rowH = 0;
+function place(def, opts, text, night = false) {
+  const w = def.w * 32, h = def.h * 32;
+  if (cx + w > 1272) { cx = 10; cy += rowH + 18; rowH = 0; }
+  ground(def, cx, cy, w, h, night);
+  drawBuilding(ctx, def, cx, cy, { t: T, working: true, season: 'highsun', ...opts });
+  label(text, cx, cy + h + 13);
+  cx += w + 12;
+  rowH = Math.max(rowH, h);
+}
+function newRow() { cx = 10; cy += rowH + 18; rowH = 0; }
+
+const by = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
+for (const b of BUILDINGS) place(b, {}, b.id);
+newRow();
+for (const b of BUILDINGS) place(b, { progress: 0.5 }, b.id + ' 50%');
+newRow();
+for (const s of ['thaw', 'highsun', 'gale', 'rime']) place(by.barley, { season: s }, 'barley ' + s);
+for (const id of ['cottage', 'hall', 'chapel', 'smithy']) place(by[id], { season: 'rime' }, id + ' rime');
+place(by.seawall, { unpaid: true }, 'unpaid');
+place(by.cottage, { drowned: true }, 'drowned');
+place(by.seawall, { drowned: true }, 'drowned');
+place(by.storehouse, { progress: 0 }, 'p=0');
+place(by.saltpan, { progress: 0.2 }, 'p=.2');
+place({ id: 'mystery', w: 1, h: 1, place: 'land' }, {}, 'unknown');
+newRow();
+for (const id of ['cottage', 'longhouse', 'stilthouse', 'hall', 'alehouse', 'chapel', 'lighthouse', 'smithy', 'windpump'])
+  place(by[id], { night: 0.8 }, id + ' night', true);
+newRow();
+// icons at 14, 18 and 22 px
+let ix = 14;
+const iy = cy + 4;
+for (const r of RESOURCES) {
+  ctx.fillStyle = PALETTE.panelLight;
+  ctx.fillRect(ix - 13, iy - 13, 72, 26);
+  drawResourceIcon(ctx, r.id, ix, iy, 14);
+  drawResourceIcon(ctx, r.id, ix + 20, iy, 18);
+  drawResourceIcon(ctx, r.id, ix + 44, iy, 22);
+  label(r.id, ix, iy + 24);
+  ix += 80;
+  if (ix > 1220) { ix = 14; }
+}
+let kx = 14;
+for (const c of CATEGORIES) {
+  drawCategoryIcon(ctx, c.id, kx, iy + 46, 22);
+  drawCategoryIcon(ctx, c.id, kx + 26, iy + 46, 16);
+  label(c.id, kx, iy + 68);
+  kx += 70;
+}
+window.__done = true;
+</script>
+</body>
+</html>
